@@ -1,0 +1,42 @@
+# WS.ITTC Linux Agent v1.0.12
+# Änderungen an dieser Datei werden vom minütlichen Scheduler automatisch berücksichtigt.
+
+[intervals]
+# Normalbetrieb: kompakte Systemmessung
+system = "5m"
+
+# Normalbetrieb: kompakte Datenträger-/SMART-/NVMe-Messung
+disk = "120m"
+
+[maintenance]
+# Wartungsmodus: detaillierte Diagnosemessungen
+# Aktivierung z. B. mit: sudo wsittc-agent --maintenance 2h
+system = "1m"
+disk = "10m"
+
+# Wird mit --maintenance default verwendet.
+default_duration = "2h"
+
+[diagnostics]
+# Nur im Wartungsmodus: Zeitraum für gefilterte Journal-/Systemereignisse.
+journal_lookback = "15m"
+
+# Maximale Anzahl übernommener Ereignisse pro Systemmessung.
+journal_max_events = 100
+
+[transport]
+# Übertragung ist bis zur Konfiguration der zentralen WS.ITTC-API deaktiviert.
+# Messungen werden trotzdem verlustsicher in /var/lib/wsittc-agent/outbox gepuffert.
+enabled = false
+
+# Vollständige HTTPS-Ingest-URL der späteren WS.ITTC-API.
+endpoint = ""
+
+# Datei mit dem individuellen Agent-Token. Der Installer legt sie mit 0600 an.
+token_file = "/etc/wsittc-agent/agent.token"
+
+# HTTP-Zeitlimit pro Übertragungsversuch.
+timeout = "15s"
+
+# Maximal so viele gepufferte Nachrichten werden pro Synchronisierung übertragen.
+batch_size = 20

@@ -1,0 +1,13 @@
+[Unit]
+Description=WS.ITTC Linux Agent - configurable measurement scheduler
+Documentation=file:/usr/local/share/doc/wsittc-agent/README.md
+After=local-fs.target
+
+[Service]
+Type=oneshot
+User=root
+Group=root
+ExecStart=/usr/local/bin/wsittc-agent --run-scheduled --config /etc/wsittc-agent/config.toml --history-dir /var/lib/wsittc-agent/history --outbox-dir /var/lib/wsittc-agent/outbox
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=7

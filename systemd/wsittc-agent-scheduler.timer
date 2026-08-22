@@ -1,0 +1,13 @@
+[Unit]
+Description=WS.ITTC Linux Agent - scheduler check every minute
+
+[Timer]
+# Kalenderbasierter Minutentakt. Anders als OnUnitActiveSec bleibt der Timer
+# auch nach einem manuellen/initialen Service-Lauf sicher wiederkehrend geplant.
+OnCalendar=*-*-* *:*:00
+AccuracySec=1s
+Persistent=true
+Unit=wsittc-agent-scheduler.service
+
+[Install]
+WantedBy=timers.target
