@@ -1,4 +1,4 @@
-# WS.ITTC Linux Agent – MVP 1.0.12.1
+# WS.ITTC | IT-Heath-Monitor for Linux – MVP 1.0.12.1
 
 Lokaler Mess-Agent für den WS.ITTC IT Health Monitor unter Linux. Version **1.0.12.1** stabilisiert den Linux-Agenten als produktionsnahen MVP. Messung, Betriebs-/Wartungsmodus, Historie, lokale Outbox und vorbereitete WS.ITTC-Übertragung bleiben erhalten; hinzu kommen Installationsprüfung, Konfigurationsvalidierung, erweiterter `--doctor` und eine Quarantäne für beschädigte Outbox-Nachrichten.
 
