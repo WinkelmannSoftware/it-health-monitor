@@ -1,6 +1,32 @@
-# WS.ITTC | IT-Heath-Monitor for Linux – MVP 1.0.12.1
+# WS.ITTC | IT-Heath-Monitor for Linux – MVP 1.0.13
 
-Lokaler Mess-Agent für den WS.ITTC IT Health Monitor unter Linux. Version **1.0.12.1** stabilisiert den Linux-Agenten als produktionsnahen MVP. Messung, Betriebs-/Wartungsmodus, Historie, lokale Outbox und vorbereitete WS.ITTC-Übertragung bleiben erhalten; hinzu kommen Installationsprüfung, Konfigurationsvalidierung, erweiterter `--doctor` und eine Quarantäne für beschädigte Outbox-Nachrichten.
+Lokaler Mess-Agent für den WS.ITTC IT Health Monitor unter Linux. Version **1.0.13** ergänzt den stabilen Agenten um den zentralen WS.ITTC Policy Client. Bestehende Messungen, Wartungsmodus, Historie, Outbox und Transport bleiben kompatibel.
+
+## Neu in 1.0.13 – Central Policy Client
+
+Die lokale `/etc/wsittc-agent/config.toml` bleibt Bootstrap-, Transport- und Fallbackkonfiguration. Eine per Device Token empfangene Managed Policy wird getrennt unter `/var/lib/wsittc-agent/policy/` gespeichert. Daraus entsteht bei jedem Scheduler-Lauf ohne Neustart die Effective Configuration:
+
+```text
+lokale config.toml + gültige Managed Policy = Effective Configuration
+```
+
+Endpoint, Token-Datei, Credentials, TLS-Regeln, Timeout und Batch-Größe bleiben immer lokal. Policy v1.0 steuert in dieser Version `mini_health.interval_seconds` als vorhandenes Systemintervall, `disk_smart.interval_seconds` als vorhandenes Datenträgerintervall sowie die Defaultintervalle und Standarddauer des Wartungsmodus. Die bestehende `system_measurement`-Payload bleibt unverändert.
+
+Heartbeat, Detailed Health, Inventory Policy, Immediate Events, Diagnostic Mode, Metrikauswahl und Jitter werden erkannt, validiert und gespeichert, sind in v1.0.13 aber noch nicht als neue Telemetriepfade runtime-aktiv. Die deterministische Jitter-Infrastruktur ist vorbereitet.
+
+Bei Nichterreichbarkeit des Servers verwendet der Scheduler die letzte gültige Managed Policy weiter. Wurde noch nie eine Policy erfolgreich aktiviert, bleibt die lokale `config.toml` aktiv. Legacy Tokens erhalten keine Policy-Header; Telemetrie und Outbox funktionieren dann unverändert ohne Policy Control. Zentraler Policy Control erfordert ein individuelles Device Token.
+
+Status anzeigen:
+
+```bash
+sudo wsittc-agent --policy-status
+sudo wsittc-agent --schedule-status
+sudo wsittc-agent --doctor
+```
+
+### Rollback auf v1.0.12.1
+
+Vor dem Upgrade die installierte v1.0.12.1-Binärdatei sichern. Für den Rollback ausschließlich diese Binärdatei wieder nach `/usr/local/bin/wsittc-agent` installieren und den vorhandenen Scheduler-Timer unverändert weiterverwenden. Nicht löschen oder überschreiben: `/etc/wsittc-agent/config.toml`, die konfigurierte Token-Datei, `/var/lib/wsittc-agent/device_id`, `history/`, `outbox/` und `maintenance.json`. Die ältere Version ignoriert das zusätzliche Verzeichnis `/var/lib/wsittc-agent/policy/`; es kann für einen späteren erneuten Upgrade-Versuch erhalten bleiben.
 
 Der Linux-Agent sammelt Rohwerte und technische Messzustände. Er entscheidet **nicht**, ob ein Gerät grün, orange oder rot ist und erzeugt keine Handlungsempfehlungen. Die fachliche Bewertung wird später zentral in **WS.ITTC** durchgeführt.
 

@@ -65,6 +65,7 @@ install -m 0755 "$BIN" /usr/local/bin/wsittc-agent
 install -d -m 0750 /var/lib/wsittc-agent/history
 install -d -m 0750 /var/lib/wsittc-agent/outbox
 install -d -m 0750 /var/lib/wsittc-agent/outbox/failed
+install -d -m 0750 /var/lib/wsittc-agent/policy
 install -d -m 0755 /usr/local/share/doc/wsittc-agent
 install -d -m 0755 /etc/wsittc-agent
 install -m 0644 README.md /usr/local/share/doc/wsittc-agent/README.md
@@ -137,7 +138,7 @@ fi
   echo "Hinweis: Erste Scheduler-Messung konnte nicht vollständig ausgeführt werden." >&2
 
 echo
-echo "WS.ITTC Linux Agent v1.0.12.1 wurde installiert."
+echo "WS.ITTC Linux Agent v1.0.13 wurde installiert."
 echo "System:              $OS_PRETTY"
 echo "Normalbetrieb:       System 5m / Datenträger 120m (Standard)"
 echo "Konfiguration:       /etc/wsittc-agent/config.toml"
@@ -150,3 +151,4 @@ echo "Timer prüfen:        systemctl status wsittc-agent-scheduler.timer"
 echo "IDs prüfen:          sudo wsittc-agent --identity"
 echo "Outbox prüfen:       sudo wsittc-agent --outbox-status"
 echo "Übertragung starten: sudo wsittc-agent --sync-now"
+echo "Policy prüfen:        sudo wsittc-agent --policy-status"
