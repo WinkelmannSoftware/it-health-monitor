@@ -79,20 +79,14 @@ if [[ ! -e /etc/wsittc-agent/config.toml ]]; then
   echo "Standardkonfiguration angelegt: /etc/wsittc-agent/config.toml"
 else
   echo "Vorhandene Konfiguration bleibt erhalten: /etc/wsittc-agent/config.toml"
-fi
-
-# Transportsektion bei älteren Konfigurationen ergänzen; bestehende Werte nie ersetzen.
-if ! grep -Eq '^[[:space:]]*\[transport\][[:space:]]*$' /etc/wsittc-agent/config.toml; then
-  cat >> /etc/wsittc-agent/config.toml <<'EOC'
-
-[transport]
-enabled = false
-endpoint = ""
-token_file = "/etc/wsittc-agent/agent.token"
-timeout = "15s"
-batch_size = 20
-EOC
-  echo "Transportkonfiguration ergänzt (standardmäßig deaktiviert)."
+  # Nur ältere Konfigurationen ergänzen. Neuinstallationen verwenden bereits das
+  # vollständige Template und dürfen nicht ein zweites Mal erweitert werden.
+  if scripts/ensure-transport-config.sh /etc/wsittc-agent/config.toml; then
+    echo "Transportkonfiguration geprüft."
+  else
+    echo "Transportkonfiguration konnte nicht ergänzt werden." >&2
+    exit 1
+  fi
 fi
 
 # Konfiguration vor dem Start des Schedulers validieren.

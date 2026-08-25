@@ -281,7 +281,7 @@ journal_max_events = 100
 - Mindestintervall System: 1 Minute
 - Mindestintervall Datenträger: 5 Minuten
 - Änderungen an der Konfiguration benötigen keine Neuinstallation und keinen `daemon-reload`.
-- Eine vorhandene `/etc/wsittc-agent/config.toml` wird bei Updates nicht überschrieben.
+- Eine vorhandene `/etc/wsittc-agent/config.toml` wird bei Updates nicht überschrieben. Fehlt darin die Transporttabelle vollständig, ergänzt der Installer genau eine deaktivierte `[transport]`-Tabelle. Bereits vorhandene Transportwerte (Endpoint, Token-Datei, Timeout und Batch-Größe) bleiben unverändert.
 
 ### Temporärer Wartungsmodus
 
