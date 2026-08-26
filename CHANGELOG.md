@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.0.13 – 2026-08-24 – Central Policy Client
+
+- Paket-Bugfix `v1.0.13.2`: Installer ergänzt `[transport]` nur bei echten Legacy-Konfigurationen ohne Transporttabelle; bestehende Transportwerte bleiben unverändert und Neuinstallationen erhalten die Tabelle ausschließlich aus dem Template.
+- Paketkonvention: Archiv `wsittc-linux-agent-v1.0.13.2.zip`, Projektordner im Archiv weiterhin `wsittc-linux-agent-v1.0.13` und interne Agent-Version weiterhin `1.0.13`.
+- Policy-Hinweise aus erfolgreicher normaler Ingestion über `X-WSITTC-Desired-Policy-Version` und `X-WSITTC-Policy-ETag` ergänzt.
+- Device-Token-Policy-Download mit ETag/`If-None-Match`, korrektem `304 Not Modified` und zentral validierter URL-Ableitung implementiert.
+- Policy-Schema `1.0` wird strikt dekodiert, vollständig validiert und mit der serverkompatiblen kanonischen SHA-256-Berechnung geprüft.
+- Managed Policy wird getrennt von `config.toml` atomar als `active.json` gespeichert; der vorige Stand bleibt als `previous.json` erhalten.
+- Effective Configuration übernimmt ausschließlich vorhandene Monitoring-/Schedulerwerte aus einer gültigen Managed Policy; Transport und Credentials bleiben lokal.
+- `applied`, `rejected` und `error` Policy Reports sowie persistente Pending Reports mit Wiederholungsversuch ergänzt.
+- Bei Server- oder Policy-Fehlern bleibt die letzte gültige Policy aktiv; ohne jemals angewendete Policy gilt weiterhin die lokale Konfiguration.
+- Legacy-Token-Ingestion ohne Policy-Header bleibt unverändert und löst keinen Policy-Download aus.
+- Neue CLI-Ausgabe `--policy-status`; `--doctor` und `--schedule-status` zeigen Policy- und Effective-Config-Informationen.
+
 ## 1.0.12.1 – 2026-08-22
 
 - Korrektur der Compact-Historie: bewusst nicht erhobene Detailwerte werden nicht mehr als künstliche `0` serialisiert, sondern vollständig weggelassen.

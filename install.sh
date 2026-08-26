@@ -65,6 +65,7 @@ install -m 0755 "$BIN" /usr/local/bin/wsittc-agent
 install -d -m 0750 /var/lib/wsittc-agent/history
 install -d -m 0750 /var/lib/wsittc-agent/outbox
 install -d -m 0750 /var/lib/wsittc-agent/outbox/failed
+install -d -m 0750 /var/lib/wsittc-agent/policy
 install -d -m 0755 /usr/local/share/doc/wsittc-agent
 install -d -m 0755 /etc/wsittc-agent
 install -m 0644 README.md /usr/local/share/doc/wsittc-agent/README.md
@@ -78,20 +79,14 @@ if [[ ! -e /etc/wsittc-agent/config.toml ]]; then
   echo "Standardkonfiguration angelegt: /etc/wsittc-agent/config.toml"
 else
   echo "Vorhandene Konfiguration bleibt erhalten: /etc/wsittc-agent/config.toml"
-fi
-
-# Transportsektion bei älteren Konfigurationen ergänzen; bestehende Werte nie ersetzen.
-if ! grep -Eq '^[[:space:]]*\[transport\][[:space:]]*$' /etc/wsittc-agent/config.toml; then
-  cat >> /etc/wsittc-agent/config.toml <<'EOC'
-
-[transport]
-enabled = false
-endpoint = ""
-token_file = "/etc/wsittc-agent/agent.token"
-timeout = "15s"
-batch_size = 20
-EOC
-  echo "Transportkonfiguration ergänzt (standardmäßig deaktiviert)."
+  # Nur ältere Konfigurationen ergänzen. Neuinstallationen verwenden bereits das
+  # vollständige Template und dürfen nicht ein zweites Mal erweitert werden.
+  if scripts/ensure-transport-config.sh /etc/wsittc-agent/config.toml; then
+    echo "Transportkonfiguration geprüft."
+  else
+    echo "Transportkonfiguration konnte nicht ergänzt werden." >&2
+    exit 1
+  fi
 fi
 
 # Konfiguration vor dem Start des Schedulers validieren.
@@ -137,7 +132,7 @@ fi
   echo "Hinweis: Erste Scheduler-Messung konnte nicht vollständig ausgeführt werden." >&2
 
 echo
-echo "WS.ITTC Linux Agent v1.0.12.1 wurde installiert."
+echo "WS.ITTC Linux Agent v1.0.13 wurde installiert."
 echo "System:              $OS_PRETTY"
 echo "Normalbetrieb:       System 5m / Datenträger 120m (Standard)"
 echo "Konfiguration:       /etc/wsittc-agent/config.toml"
@@ -150,3 +145,4 @@ echo "Timer prüfen:        systemctl status wsittc-agent-scheduler.timer"
 echo "IDs prüfen:          sudo wsittc-agent --identity"
 echo "Outbox prüfen:       sudo wsittc-agent --outbox-status"
 echo "Übertragung starten: sudo wsittc-agent --sync-now"
+echo "Policy prüfen:        sudo wsittc-agent --policy-status"

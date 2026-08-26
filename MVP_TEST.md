@@ -1,4 +1,4 @@
-# WS.ITTC Linux Agent v1.0.12.1 – MVP-Abnahmetest
+# WS.ITTC Linux Agent v1.0.13 – MVP-Abnahmetest
 
 Der MVP-Test prüft Installation und Betrieb ohne eine produktive WS.ITTC-API vorauszusetzen.
 
@@ -8,7 +8,7 @@ Der MVP-Test prüft Installation und Betrieb ohne eine produktive WS.ITTC-API vo
 sudo wsittc-agent --version
 ```
 
-Erwartung: `WS.ITTC Linux Agent 1.0.12.1`
+Erwartung: `WS.ITTC Linux Agent 1.0.13`
 
 ## 2. Konfiguration
 

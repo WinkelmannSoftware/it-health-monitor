@@ -25,7 +25,7 @@ import (
 	"time"
 )
 
-const version = "1.0.12.1"
+const version = "1.0.13"
 const schemaVersion = "1.0"
 
 type Snapshot struct {
@@ -520,6 +520,7 @@ func main() {
 	maintenance := flag.String("maintenance", "", "Temporären Wartungsmodus aktivieren, z. B. 2h oder default")
 	maintenanceOff := flag.Bool("maintenance-off", false, "Wartungsmodus vorzeitig beenden")
 	scheduleStatus := flag.Bool("schedule-status", false, "Aktive Intervalle und Wartungsmodus anzeigen")
+	policyStatus := flag.Bool("policy-status", false, "Status der zentral verwalteten Policy anzeigen")
 	showVersion := flag.Bool("version", false, "Version anzeigen")
 	doctor := flag.Bool("doctor", false, "Installation, Konfiguration und Voraussetzungen des Agents prüfen")
 	checkConfig := flag.Bool("check-config", false, "Agent-Konfiguration validieren")
@@ -572,6 +573,11 @@ func main() {
 		return
 	}
 
+	if *policyStatus {
+		printPolicyStatus(*stateDir)
+		return
+	}
+
 	if *queueInventory {
 		snap := collectSnapshot()
 		mode, _ := activeMeasurementMode(*stateDir, time.Now())
@@ -590,7 +596,7 @@ func main() {
 			fmt.Fprintln(os.Stderr, "Konfiguration ungültig:", err)
 			os.Exit(1)
 		}
-		result, err := syncOutbox(cfg, *outboxDir)
+		result, err := syncOutboxWithPolicy(cfg, *outboxDir, *stateDir)
 		if err != nil {
 			fmt.Fprintln(os.Stderr, "WS.ITTC-Synchronisierung fehlgeschlagen:", err)
 			os.Exit(1)
@@ -610,6 +616,7 @@ func main() {
 			fmt.Fprintln(os.Stderr, "Konfiguration ungültig:", err)
 			os.Exit(1)
 		}
+		cfg, _, _ = effectiveAgentConfig(cfg, *stateDir)
 		duration, err := maintenanceDuration(*maintenance, cfg)
 		if err != nil {
 			fmt.Fprintln(os.Stderr, "Wartungsmodus konnte nicht aktiviert werden:", err)
@@ -634,6 +641,7 @@ func main() {
 			fmt.Fprintln(os.Stderr, "Konfiguration ungültig:", err)
 			os.Exit(1)
 		}
+		cfg, _, _ = effectiveAgentConfig(cfg, *stateDir)
 		if err := clearMaintenanceState(*stateDir); err != nil {
 			fmt.Fprintln(os.Stderr, "Wartungsmodus konnte nicht beendet werden:", err)
 			os.Exit(1)
@@ -652,7 +660,11 @@ func main() {
 			fmt.Fprintln(os.Stderr, "Konfiguration ungültig:", err)
 			os.Exit(1)
 		}
-		printScheduleStatus(cfg, *stateDir)
+		effective, source, policyErr := effectiveAgentConfig(cfg, *stateDir)
+		if policyErr != nil {
+			fmt.Fprintln(os.Stderr, "Managed Policy ungültig; lokale Konfiguration aktiv:", policyErr)
+		}
+		printScheduleStatus(effective, *stateDir, source)
 		return
 	}
 
@@ -1477,8 +1489,9 @@ func printMaintenanceExpired(cfg AgentConfig) {
 	fmt.Printf("Wartungsmodus automatisch beendet; Normalbetrieb wieder aktiv | System %s | Datenträger %s\n", cfg.SystemInterval, cfg.DiskInterval)
 }
 
-func printScheduleStatus(cfg AgentConfig, stateDir string) {
+func printScheduleStatus(cfg AgentConfig, stateDir, source string) {
 	now := time.Now()
+	fmt.Printf("Konfigurationsquelle: %s\n", source)
 	state, active, expired := inspectMaintenanceState(stateDir, now)
 	if active {
 		fmt.Println("Messmodus: Wartung")
@@ -1752,6 +1765,11 @@ func runScheduled(configPath, historyDir, outboxDir, stateDir string, now time.T
 	if err != nil {
 		return err
 	}
+	if effective, _, policyErr := effectiveAgentConfig(cfg, stateDir); policyErr == nil {
+		cfg = effective
+	} else {
+		fmt.Fprintln(os.Stderr, "Managed Policy ungültig; lokale Konfiguration aktiv:", policyErr)
+	}
 	_, active, expired := inspectMaintenanceState(stateDir, now)
 	if expired {
 		if err := clearMaintenanceState(stateDir); err != nil {
@@ -1813,7 +1831,7 @@ func runScheduled(configPath, historyDir, outboxDir, stateDir string, now time.T
 		queued = true
 	}
 	if queued && cfg.TransportEnabled {
-		if _, err := syncOutbox(cfg, outboxDir); err != nil {
+		if _, err := syncOutboxWithPolicy(cfg, outboxDir, stateDir); err != nil {
 			fmt.Fprintln(os.Stderr, "WS.ITTC-Übertragung vorübergehend nicht möglich; Daten bleiben gepuffert:", err)
 		}
 	}
@@ -1907,6 +1925,7 @@ type SyncResult struct {
 	Sent        int
 	Quarantined int
 	Remaining   int
+	PolicyHint  *PolicyHint
 }
 
 func enqueuePayload(dir string, payload WSITTCPayload) (string, error) {
@@ -2032,6 +2051,14 @@ func verifyOutbox(dir string) (valid, invalid int, err error) {
 }
 
 func syncOutbox(cfg AgentConfig, dir string) (SyncResult, error) {
+	return syncOutboxInternal(cfg, dir, "", false)
+}
+
+func syncOutboxWithPolicy(cfg AgentConfig, dir, stateDir string) (SyncResult, error) {
+	return syncOutboxInternal(cfg, dir, stateDir, true)
+}
+
+func syncOutboxInternal(cfg AgentConfig, dir, stateDir string, policyControl bool) (SyncResult, error) {
 	paths, err := outboxFiles(dir)
 	if err != nil {
 		return SyncResult{}, err
@@ -2081,11 +2108,19 @@ func syncOutbox(cfg AgentConfig, dir string) (SyncResult, error) {
 		if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 			return result, fmt.Errorf("WS.ITTC antwortet mit HTTP %d", resp.StatusCode)
 		}
+		if hint, hintErr := policyHintFromHeader(resp.Header); hintErr == nil {
+			result.PolicyHint = mergePolicyHint(result.PolicyHint, hint)
+		}
 		if err := os.Remove(path); err != nil {
 			return result, fmt.Errorf("bestätigte Outbox-Nachricht löschen: %w", err)
 		}
 		result.Sent++
 		result.Remaining--
+	}
+	if policyControl && result.PolicyHint != nil {
+		if err := reconcilePolicy(cfg, stateDir, token, client, result.PolicyHint); err != nil {
+			fmt.Fprintln(os.Stderr, "Policy-Abgleich vorübergehend nicht möglich; letzte gültige Konfiguration bleibt aktiv:", err)
+		}
 	}
 	return result, nil
 }
@@ -4219,6 +4254,29 @@ func printDoctor(configPath, historyDir, outboxDir, stateDir string) int {
 	} else {
 		cfg = loaded
 		doctorLine("Konfiguration", "OK", fmt.Sprintf("%s | System %s | Disk %s", configPath, cfg.SystemInterval, cfg.DiskInterval))
+		effective, source, policyErr := effectiveAgentConfig(cfg, stateDir)
+		if policyErr != nil {
+			doctorLine("Managed Policy", "ERROR", limitedPolicyError(policyErr)+" – lokale Konfiguration aktiv")
+			failures++
+		} else if source == "lokale config.toml" {
+			doctorLine("Managed Policy", "INFO", "keine zentrale Policy empfangen")
+			doctorLine("Policy State", "INFO", "noch nicht angelegt")
+			doctorLine("Effective Config", "OK", fmt.Sprintf("lokal | System %s | Disk %s", effective.SystemInterval, effective.DiskInterval))
+		} else {
+			state, stateErr := loadPolicyState(policyPathsFor(stateDir))
+			if stateErr != nil {
+				doctorLine("Policy State", "ERROR", limitedPolicyError(stateErr))
+				failures++
+			} else {
+				detail := fmt.Sprintf("Version %d", state.AppliedPolicyVersion)
+				if state.PendingReport != nil {
+					detail += " | Report ausstehend"
+				}
+				doctorLine("Policy State", "OK", detail)
+			}
+			doctorLine("Managed Policy", "OK", source)
+			doctorLine("Effective Config", "OK", fmt.Sprintf("System %s | Disk %s", effective.SystemInterval, effective.DiskInterval))
+		}
 		if cfg.TransportEnabled {
 			token, tokenErr := readTransportToken(cfg.TransportTokenFile)
 			if tokenErr != nil || token == "" {
